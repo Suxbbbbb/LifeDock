@@ -414,7 +414,7 @@ function PagePlaceholder({ icon, title, desc, chips }: { icon: ReactNode; title:
 }
 
 function WidgetHeader({ icon, title }: { icon: ReactNode; title: string }) {
-  return <div className="widget-top" onMouseDown={drag} data-tauri-drag-region><span>{icon}{title}</span><button className="widget-close" onClick={() => getCurrentWindow().hide()} title="隐藏组件"><X size={14}/></button></div>;
+  return <div className="widget-top"  data-tauri-drag-region><span>{icon}{title}</span><button className="widget-close" onClick={() => getCurrentWindow().hide()} title="隐藏组件"><X size={14}/></button></div>;
 }
 
 function ClockWidget({ clock }: { clock: Date }) {
