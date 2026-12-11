@@ -10,6 +10,7 @@ import { getAllWebviewWindows } from "@tauri-apps/api/webviewWindow";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { check, type Update } from "@tauri-apps/plugin-updater";
 
 type Note = { id: string; content: string; updated_at: string };
 type Project = { id: string; name: string; description: string; updated_at: string };
@@ -35,6 +36,9 @@ export default function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem("lifedock-accent") || "#9b8cff");
   const [themeMode, setThemeMode] = useState(() => localStorage.getItem("lifedock-mode") || "dark");
   const [websites, setWebsites] = useState<WebsiteItem[]>([]);
+  const [availableUpdate, setAvailableUpdate] = useState<Update | null>(null);
+  const [updateMessage, setUpdateMessage] = useState("尚未检查更新");
+  const [updateBusy, setUpdateBusy] = useState(false);
   const label = currentLabel;
 
   useEffect(() => {
@@ -69,6 +73,7 @@ export default function App() {
     const refreshShortcuts = () => invoke<ShortcutItem[]>("list_shortcuts").then(setShortcuts).catch(() => {});
     const refreshWebsites = () => invoke<WebsiteItem[]>("list_websites").then(setWebsites).catch(() => {});
     refreshNotes(); refreshProjects(); refreshShortcuts(); refreshWebsites();
+    void checkForUpdates();
     invoke<StickyNoteData[]>("list_sticky_notes").then(items => {
       setStickyNotes(items);
       items.filter(item => item.is_open).forEach(item => { void invoke("open_sticky_window", { id: item.id }).catch(() => {}); });
@@ -202,6 +207,37 @@ export default function App() {
     catch (e) { setStatus(`移除网站失败：${String(e)}`); }
   }
 
+  async function checkForUpdates() {
+    if (!isTauri) { setUpdateMessage("请在 LifeDock 桌面版中检查更新"); return; }
+    setUpdateBusy(true);
+    setUpdateMessage("正在连接 GitHub 检查更新……");
+    try {
+      const update = await check();
+      setAvailableUpdate(update);
+      setUpdateMessage(update ? `发现新版本 ${update.version}（当前版本 ${update.currentVersion}）` : "当前已经是最新版本");
+      if (update) setStatus(`发现 LifeDock 新版本 ${update.version}，可在设置中更新`);
+      if (!update) setAvailableUpdate(null);
+    } catch (e) {
+      setUpdateMessage(`检查失败：${String(e)}`);
+    } finally { setUpdateBusy(false); }
+  }
+
+  async function installAvailableUpdate() {
+    if (!availableUpdate) return;
+    setUpdateBusy(true);
+    setUpdateMessage(`正在下载 LifeDock ${availableUpdate.version}……`);
+    try {
+      await availableUpdate.downloadAndInstall(event => {
+        if (event.event === "Started") setUpdateMessage("已连接更新服务器，开始下载……");
+        else if (event.event === "Progress") setUpdateMessage("正在下载更新文件……");
+        else if (event.event === "Finished") setUpdateMessage("下载完成，正在启动安装程序……");
+      });
+    } catch (e) {
+      setUpdateMessage(`更新安装失败：${String(e)}`);
+      setUpdateBusy(false);
+    }
+  }
+
   async function toggleMaximize() {
     if (!isTauri) return;
     const win = getCurrentWindow();
@@ -269,9 +305,9 @@ export default function App() {
         {section === "ideas" && <div className="simple-page"><div className="page-title-row"><div><div className="eyebrow">CAPTURE YOUR THOUGHTS</div><h1>灵感收藏<span className="accent">.</span></h1><p className="page-desc">先把想法留下来，也可以把它们贴到桌面上。</p></div><button className="primary-btn" onClick={() => void createSticky("在这里写下一个想法……")}><Plus size={15}/> 新建桌面便签</button></div><div className="composer"><textarea value={draft} onChange={e => setDraft(e.target.value)} placeholder="此刻有什么想法？写下来……"/><div className="composer-bottom"><span>{status}</span><button className="primary-btn" onClick={saveIdea}><Plus size={15}/> 保存灵感</button></div></div><div className="section-heading"><div><h3>灵感记录</h3><p>每条灵感都可以单独贴到桌面</p></div></div><div className="notes-grid">{filteredNotes.map(n => <article className="note-card idea-card" key={n.id}><div className="note-dot"></div><p>{n.content}</p><small>{new Date(n.updated_at).toLocaleString("zh-CN")}</small><button className="launch-btn pin-idea" onClick={() => void createSticky(n.content, "violet", n.id)}><Pin size={13}/> 贴到桌面</button></article>)}{filteredNotes.length === 0 && <div className="empty-card"><Lightbulb size={20}/><span>{search ? "没有找到匹配的灵感。" : "还没有灵感记录。"}</span></div>}</div><div className="section-heading sticky-list-heading"><div><h3>桌面便签</h3><p>可同时打开多张，独立拖动、置顶和调整大小</p></div><span className="subtle-pill">{stickyNotes.length} 张便签</span></div><div className="sticky-list">{stickyNotes.map(item => <div className="sticky-list-item" key={item.id}><span className={`sticky-color-dot ${item.color}`}/><div className="sticky-list-text"><b>{item.content.slice(0,42) || "空白便签"}</b><small>{item.always_on_top ? "置顶" : "普通窗口"} · {new Date(item.updated_at).toLocaleString("zh-CN")}</small></div>{item.is_open ? <button className="launch-btn" onClick={() => void closeSticky(item.id)}>关闭 <X size={13}/></button> : <button className="launch-btn" onClick={() => void openSticky(item.id)}>打开 <ExternalLink size={13}/></button>}<button className="icon-btn danger-btn" title="永久删除便签" onClick={() => void removeSticky(item.id)}><Trash2 size={14}/></button></div>)}{stickyNotes.length === 0 && <div className="empty-card"><StickyNote size={20}/><span>还没有桌面便签。你可以把任意一条灵感贴到桌面。</span></div>}</div></div>}
         {section === "toolbox" && <ToolboxPage shortcuts={shortcuts} onLaunch={launchShortcut} onRemove={removeShortcut} onOpenFolder={openFolder} onCreateSticky={() => void createSticky("在这里写下一个想法……")}/>}
         {section === "websites" && <WebsitesPage websites={websites} onSave={saveWebsite} onOpen={openWebsite} onRemove={removeWebsite}/>}
-        {section === "settings" && <ThemeSettings theme={theme} onChange={setTheme} mode={themeMode} onModeChange={setThemeMode}/>}
+        {section === "settings" && <ThemeSettings theme={theme} onChange={setTheme} mode={themeMode} onModeChange={setThemeMode} updateMessage={updateMessage} updateBusy={updateBusy} hasUpdate={!!availableUpdate} onCheckUpdates={checkForUpdates} onInstallUpdate={installAvailableUpdate}/>}
       </div>
-      <footer className="statusbar"><span><i className="status-dot"></i>{status}</span><span>LifeDock · v0.4.1</span></footer>
+      <footer className="statusbar"><span><i className="status-dot"></i>{status}</span><span>LifeDock · v0.4.3</span></footer>
     </main>
   </div>;
 }
@@ -282,8 +318,8 @@ const themePresets = [
   { name: "玫瑰", color: "#e879a8" }, { name: "冰川青", color: "#55c5d8" },
 ];
 
-function ThemeSettings({ theme, onChange, mode, onModeChange }: { theme: string; onChange: (v: string) => void; mode: string; onModeChange: (v: string) => void }) {
-  return <div className="simple-page"><div className="eyebrow">MAKE IT YOURS</div><h1>外观与主题<span className="accent">.</span></h1><p className="page-desc">全局主题控制主界面；桌面便签仍可单独选择自己的颜色。</p><div className="settings-panel"><div className="settings-panel-heading"><Palette size={17}/><b>界面模式</b><span>全局外观</span></div><div className="mode-switch"><button className={mode === "dark" ? "selected" : ""} onClick={() => onModeChange("dark")}><Moon size={16}/> 深色模式</button><button className={mode === "light" ? "selected" : ""} onClick={() => onModeChange("light")}><Sun size={16}/> 浅色模式</button><button className={mode === "system" ? "selected" : ""} onClick={() => onModeChange("system")}><Monitor size={16}/> 跟随系统</button></div></div><div className="settings-panel"><div className="settings-panel-heading"><Palette size={17}/><b>强调色</b><span>当前颜色</span><i className="theme-preview-dot" style={{ background: theme }}/></div><div className="theme-swatches">{themePresets.map(p => <button key={p.color} className={`theme-swatch ${theme.toLowerCase() === p.color ? "selected" : ""}`} onClick={() => onChange(p.color)} title={p.name}><i style={{ background: p.color }}/><span>{p.name}</span></button>)}</div><label className="custom-color-row"><span>自定义颜色</span><input type="color" value={theme} onChange={e => onChange(e.target.value)}/><code>{theme.toUpperCase()}</code></label></div><div className="settings-panel"><b>便签独立配色</b><p className="page-desc">打开任意桌面便签，点击便签顶部的调色按钮即可单独调整颜色，不影响全局主题。</p></div></div>;
+function ThemeSettings({ theme, onChange, mode, onModeChange, updateMessage, updateBusy, hasUpdate, onCheckUpdates, onInstallUpdate }: { theme: string; onChange: (v: string) => void; mode: string; onModeChange: (v: string) => void; updateMessage: string; updateBusy: boolean; hasUpdate: boolean; onCheckUpdates: () => void; onInstallUpdate: () => void }) {
+  return <div className="simple-page"><div className="eyebrow">MAKE IT YOURS</div><h1>外观与主题<span className="accent">.</span></h1><p className="page-desc">全局主题控制主界面；桌面便签仍可单独选择自己的颜色。</p><div className="settings-panel"><div className="settings-panel-heading"><Sparkles size={17}/><b>软件更新</b><span>安全签名验证</span></div><p className="page-desc">{updateMessage}</p><div className="mode-switch"><button onClick={onCheckUpdates} disabled={updateBusy}>{updateBusy ? "请稍候……" : "检查更新"}</button>{hasUpdate && <button className="selected" onClick={onInstallUpdate} disabled={updateBusy}>下载并安装</button>}</div><p className="page-desc">更新包会先验证发布签名，再交由 Windows 安装。请只安装来自 LifeDock 官方仓库的版本。</p></div><div className="settings-panel"><div className="settings-panel-heading"><Palette size={17}/><b>界面模式</b><span>全局外观</span></div><div className="mode-switch"><button className={mode === "dark" ? "selected" : ""} onClick={() => onModeChange("dark")}><Moon size={16}/> 深色模式</button><button className={mode === "light" ? "selected" : ""} onClick={() => onModeChange("light")}><Sun size={16}/> 浅色模式</button><button className={mode === "system" ? "selected" : ""} onClick={() => onModeChange("system")}><Monitor size={16}/> 跟随系统</button></div></div><div className="settings-panel"><div className="settings-panel-heading"><Palette size={17}/><b>强调色</b><span>当前颜色</span><i className="theme-preview-dot" style={{ background: theme }}/></div><div className="theme-swatches">{themePresets.map(p => <button key={p.color} className={`theme-swatch ${theme.toLowerCase() === p.color ? "selected" : ""}`} onClick={() => onChange(p.color)} title={p.name}><i style={{ background: p.color }}/><span>{p.name}</span></button>)}</div><label className="custom-color-row"><span>自定义颜色</span><input type="color" value={theme} onChange={e => onChange(e.target.value)}/><code>{theme.toUpperCase()}</code></label></div><div className="settings-panel"><b>便签独立配色</b><p className="page-desc">打开任意桌面便签，点击便签顶部的调色按钮即可单独调整颜色，不影响全局主题。</p></div></div>;
 }
 
 function fileGlyph(path: string) {

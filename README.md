@@ -197,3 +197,20 @@ npm.cmd run tauri dev
 
 ### 自动更新说明
 当前版本尚未启用真正的在线自动更新。Tauri 更新器必须配置发布地址、公钥，并由发布者使用对应私钥签署安装包。请勿把私钥放进源码或发给他人。配置发布仓库和签名密钥后，才能安全启用“检查更新 / 下载并安装”。
+
+
+## LifeDock 0.4.3 — 自动更新基础设施
+
+- 集成 Tauri 2 updater 插件与设置页的“检查更新 / 下载并安装”。
+- 使用 GitHub Releases 的 `latest.json` 静态更新清单。
+- 更新包必须由与配置公钥配对的私钥签名；私钥不得提交到仓库。
+- Windows 更新采用 passive 安装模式。
+
+### 发布前配置
+
+1. 将本机私钥保存在安全位置，并通过环境变量 `TAURI_SIGNING_PRIVATE_KEY` 指向私钥文件；密码通过 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` 提供。不要把这两个值写入源码或提交到 Git。
+2. 在 `src-tauri` 配置 `createUpdaterArtifacts: true` 已启用。执行 `npm.cmd install` 后构建：`npm.cmd run tauri build`。
+3. 将生成的 NSIS updater ZIP 与对应 `.sig` 上传到 GitHub Release，并发布 `latest.json`。更新清单必须包含真实版本号、下载 URL 和 `.sig` 文件的完整签名文本。
+4. 当前更新端点为 `https://github.com/Suxbbbb/LifeDock/releases/latest/download/latest.json`。
+
+首次启用 updater 的 0.4.3 仍需作为完整安装包安装一次；此前的 0.4.2 不包含更新插件，无法通过应用内更新升级到 0.4.3。
