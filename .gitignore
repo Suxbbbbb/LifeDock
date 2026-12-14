@@ -6,3 +6,15 @@ src-tauri/gen/
 *.db-shm
 *.db-wal
 .DS_Store
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+
+# Logs and temporary files
+*.log
+Thumbs.db

@@ -1,12 +1,11 @@
-
 {
-  "version": "0.4.3",
-  "notes": "LifeDock 0.4.3 - Initial release with automatic update support.",
-  "pub_date": "2026-12-11T00:00:00Z",
+  "version": "0.5.3",
+  "notes": "LifeDock 0.5.3 — desktop canvas expansion, safer image import, and storage quota hardening.",
+  "pub_date": "2026-12-14T00:00:00Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "untrusted comment: signature from tauri secret key\nRUQ+EKRLlqyW/Y+WSn2Gd3bZaqwBAdSlGIQ5UiuFslTHdH395YTksn0NEEemdw mKIlDKzHGOt/wZU5B0rTiVT0+gCsfglUAQo=\ntrusted comment: timestamp:1796995527\tfile:LifeDock_0.4.3_x64-setup.exe\tversion:0.4.3\n8Ertw4r7T/kTd7RxHZCNWk1CYBKY+uVYf4AIDp5qXwtM1ztg4vQgDhb+OkyROtsykDMJxwjtQw8iZIl4NDLAAg==",
-      "url": "https://github.com/Suxbbbbb/LifeDock/releases/download/v0.4.3/LifeDock_0.4.3_x64-setup.exe"
+      "signature": "REPLACE_WITH_THE_EXACT_CONTENTS_OF_LIFEDOCK_0.5.3_X64_SETUP_EXE_SIG",
+      "url": "https://github.com/Suxbbbbb/LifeDock/releases/download/v0.5.3/LifeDock_0.5.3_x64-setup.exe"
     }
   }
 }
