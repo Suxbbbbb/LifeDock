@@ -189,7 +189,15 @@ body{min-width:0;min-height:100%;overflow:hidden}
 .range-setting{display:grid;grid-template-columns:1fr;gap:8px;margin:14px 0;font-size:11px;color:#aeb3c7}.range-setting span{display:flex;justify-content:space-between}.range-setting b{color:#e7e8f2}.range-setting input{width:100%;accent-color:var(--accent)}
 .secondary-btn.selected{border-color:var(--accent);color:var(--accent)}
 @media(max-width:1100px){.home-canvas{min-height:1200px}.canvas-card{max-width:calc(100vw - 290px)}.canvas-toolbar{align-items:flex-start;flex-direction:column}}
-@media(max-width:820px){.home-canvas{min-height:1600px}.canvas-card{left:0!important;width:min(100%,520px)!important;position:relative;top:auto!important;margin:12px 0;min-height:unset!important}.canvas-app-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:820px){
+  /* Keep the canvas spatial at every desktop-window size. The previous
+     relative-position override silently disabled the user's saved layout. */
+  .home-canvas{min-height:1600px;min-width:0;overflow:visible}
+  .canvas-card{position:absolute!important;margin:0;max-width:calc(100% - 16px);touch-action:pan-y}
+  .canvas-card-grip{touch-action:none;cursor:grab}
+  .canvas-card-grip:active{cursor:grabbing}
+  .canvas-app-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 
 .canvas-clock-actions{display:flex;gap:14px;flex-wrap:wrap}.canvas-clock-actions .text-btn{display:flex;align-items:center;gap:5px}
 .settings-panel,.project-form,.website-card,.note-card,.widget-card,.project-card,.sticky-list-item{border-radius:var(--surface-radius)}
@@ -347,3 +355,91 @@ body,:root { color:var(--text); background:var(--app-bg); }
 .canvas-image-card:hover .canvas-image-resize,.canvas-image-card:focus-within .canvas-image-resize{opacity:1}
 .canvas-image-resize::after{content:"";position:absolute;right:3px;bottom:3px;width:6px;height:6px;border-right:1.5px solid white;border-bottom:1.5px solid white}
 .canvas-image-resize:active{opacity:1;transform:scale(1.08)}
+
+
+/* LifeDock Harbor identity — quiet line-art scenery, never interactive. */
+.home-canvas{isolation:isolate;--harbor-ink:color-mix(in srgb,var(--canvas-tint,var(--accent)) 72%,var(--text) 28%)}
+.harbor-scene{position:absolute;z-index:0;left:0;right:0;bottom:0;height:270px;overflow:hidden;pointer-events:none;color:var(--harbor-ink);opacity:.72;user-select:none}
+.harbor-caption{position:absolute;right:22px;bottom:244px;display:flex;align-items:center;gap:8px;font-size:8px;letter-spacing:1.25px;color:var(--harbor-ink);opacity:.7;white-space:nowrap}
+.harbor-caption>span:last-child{letter-spacing:0;font-size:9px}
+.harbor-caption-mark{width:5px;height:5px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor}
+.harbor-illustration{position:absolute;right:0;bottom:0;width:min(100%,1100px);height:260px;overflow:visible; -webkit-mask-image:radial-gradient(ellipse 82% 92% at 58% 58%,#000 66%,transparent 100%);mask-image:radial-gradient(ellipse 82% 92% at 58% 58%,#000 66%,transparent 100%)}
+.harbor-lighthouse{transform-origin:835px 235px;animation:harbor-lighthouse-glow 7s ease-in-out infinite}
+.harbor-boat{animation:harbor-boat-drift 6s ease-in-out infinite}
+.harbor-waves{animation:harbor-wave-drift 12s ease-in-out infinite alternate}
+@keyframes harbor-boat-drift{0%,100%{transform:translate(470px,128px)}50%{transform:translate(470px,124px)}}
+@keyframes harbor-wave-drift{from{transform:translateX(-8px)}to{transform:translateX(12px)}}
+@keyframes harbor-lighthouse-glow{0%,100%{opacity:.9}50%{opacity:1}}
+:root[data-theme-mode="light"] .harbor-scene{opacity:.48}
+@media(max-width:900px){.harbor-scene{height:210px;opacity:.42}.harbor-illustration{height:205px;width:100%}.harbor-caption{bottom:190px;right:12px;font-size:7px}}
+@media(prefers-reduced-motion:reduce){.harbor-boat,.harbor-waves,.harbor-lighthouse{animation:none!important}}
+
+
+/* LifeDock 0.5.4 — stable draggable canvas across narrow and wide windows */
+.home-canvas{isolation:isolate;min-width:0}
+.harbor-scene{z-index:0}
+.canvas-card{z-index:1;will-change:left,top;}
+.canvas-card:has(.canvas-card-grip:active){user-select:none}
+.canvas-card-grip{flex:none;min-height:22px;padding:2px 0;user-select:none;-webkit-user-select:none}
+.canvas-card-grip button{touch-action:manipulation}
+.canvas-image-card{z-index:2}
+@media(max-width:820px){.canvas-card{max-width:calc(100% - 16px)!important}.canvas-toolbar p{max-width:100%;line-height:1.65}}
+
+/* 0.5.4 Harbor identity + dependable pointer dragging */
+.brand-mark{display:grid;place-items:center;background:linear-gradient(145deg,#7868c9,#414c83);color:#fff2d0;box-shadow:0 6px 18px rgba(93,78,160,.28)}
+.brand-mark svg{width:22px;height:22px;display:block}
+.canvas-card{touch-action:auto}
+.canvas-card-grip{touch-action:none;cursor:grab}
+.canvas-card-grip:active{cursor:grabbing}
+.canvas-card[data-canvas-card]{user-select:none}
+.canvas-card textarea,.canvas-card input,.canvas-card button,.canvas-card select{user-select:auto}
+@media(prefers-reduced-motion:reduce){.brand-mark,.canvas-card{transition:none!important}}
+
+
+/* LifeDock 0.5.5 — free canvas, card menu and immersive workspace */
+.canvas-card[data-canvas-card]{touch-action:none;cursor:grab}
+.canvas-card[data-canvas-card]:active{cursor:grabbing}
+.canvas-card-grip{cursor:grab}
+.canvas-card textarea,.canvas-card input,.canvas-card button,.canvas-card select,.canvas-card a{cursor:auto}
+.canvas-menu-dismiss{position:fixed;inset:0;z-index:9998;background:transparent}
+.canvas-context-menu{position:fixed;z-index:9999;width:220px;padding:13px;border:1px solid var(--line);border-radius:13px;background:color-mix(in srgb,var(--panel) 94%,#777 6%);box-shadow:0 18px 48px #0005;backdrop-filter:blur(22px);display:grid;gap:10px;color:var(--text)}
+.canvas-context-menu>b{font-size:12px}.canvas-context-menu>small{font-size:9px;color:var(--muted)}
+.canvas-color-options{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}.canvas-color-options button{width:25px;height:25px;border-radius:9px;border:2px solid #ffffff55;box-shadow:0 2px 7px #0002}.canvas-color-options button:hover{transform:scale(1.12)}
+.canvas-context-action{display:flex;align-items:center;gap:8px;padding:9px;border-radius:8px;background:var(--surface);color:var(--text);font-size:10px;text-align:left}.canvas-context-action:hover{background:color-mix(in srgb,var(--accent) 18%,var(--surface))}.canvas-context-action.muted{color:var(--muted)}
+.canvas-immersive .sidebar,.canvas-immersive .topbar,.canvas-immersive .statusbar{display:none!important}
+.canvas-immersive .main-area{width:100vw;height:100vh;min-height:100vh}
+.canvas-immersive .content{width:100%;max-width:none;height:100vh;min-height:100vh;margin:0;padding:12px 18px 18px;overflow:auto}
+.canvas-immersive .home-canvas-page{min-height:calc(100vh - 24px)}
+.canvas-immersive .home-canvas{min-height:calc(100vh - 150px);height:calc(100vh - 150px);overflow:auto}
+.canvas-immersive .canvas-toolbar{align-items:center;margin-bottom:10px}
+.canvas-immersive .canvas-toolbar h1{font-size:22px}
+.canvas-immersive .harbor-scene{opacity:.55}
+@media(max-width:820px){.canvas-immersive .content{padding:8px}.canvas-immersive .home-canvas{height:calc(100vh - 165px);min-height:650px}}
+
+/* 0.6.0 — custom desktop folders, web collections and canvas zoom */
+.canvas-zoom-tools{display:flex;align-items:center;gap:5px;padding:0 5px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.canvas-zoom-tools span{min-width:38px;text-align:center;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+.canvas-zoom-tools .secondary-btn{min-width:26px;height:28px;justify-content:center;padding:0 7px}
+.canvas-custom-card{min-width:220px}
+.canvas-custom-card .canvas-card-title{color:var(--text)}
+.canvas-custom-items{display:grid;gap:5px;min-height:36px;overflow:auto}
+.canvas-custom-item{display:flex;align-items:center;gap:5px;padding:5px 6px;border-radius:9px;background:color-mix(in srgb,var(--surface) 65%,transparent)}
+.canvas-custom-open{display:flex;align-items:center;gap:8px;flex:1;min-width:0;text-align:left;background:transparent;color:var(--text);font-size:11px}
+.canvas-custom-open>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.canvas-custom-icon{display:grid;place-items:center;width:27px;height:27px;flex:none;border-radius:8px;background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent)}
+.canvas-custom-remove{display:grid;place-items:center;width:23px;height:23px;border-radius:6px;background:transparent;color:var(--muted)}
+.canvas-custom-remove:hover{background:#d94e6830;color:#d94e68}
+.canvas-folder-card{background:linear-gradient(145deg,color-mix(in srgb,#d9b887 20%,var(--panel)),var(--panel))}
+.canvas-websites-card{background:linear-gradient(145deg,color-mix(in srgb,#729fca 20%,var(--panel)),var(--panel))}
+.canvas-custom-card .canvas-card-grip{cursor:grab}
+.canvas-custom-card .canvas-custom-open,.canvas-custom-card .canvas-custom-remove,.canvas-custom-card .canvas-add-link{cursor:pointer}
+.home-canvas{transform-origin:top left;min-width:100%;min-height:920px}
+.home-canvas-page{min-width:0}
+.canvas-immersive .canvas-toolbar{padding-right:4px}
+.canvas-immersive .home-canvas{min-height:calc(100vh - 150px)}
+
+/* Explicit corner resize target: separated from card drag to avoid pointer-capture conflicts. */
+.canvas-card[data-canvas-card]{resize:none!important;position:absolute;overflow:auto;padding-bottom:20px}
+.canvas-card[data-canvas-card]::after{content:"";position:sticky;display:block;align-self:flex-end;flex:none;width:13px;height:13px;margin-top:-13px;margin-right:-9px;margin-bottom:-9px;border-right:2px solid color-mix(in srgb,var(--muted) 75%,transparent);border-bottom:2px solid color-mix(in srgb,var(--muted) 75%,transparent);border-radius:0 0 3px 0;cursor:nwse-resize;pointer-events:none;opacity:.7}
+.canvas-card[data-canvas-card]:hover::after{opacity:1}
+.canvas-card[data-canvas-card]::after{position:absolute;right:7px;bottom:7px;align-self:auto;margin:0;z-index:8}

@@ -14,6 +14,8 @@ import { check, type Update } from "@tauri-apps/plugin-updater";
 import { defaultCanvas, normalizeCanvasLayout, serializeCanvasLayout, getNextCanvasZ, type CanvasCard } from "./features/canvas/canvasModel";
 import { getCanvasCardTitle } from "./features/canvas/canvasRegistry";
 import { compressCanvasImage } from "./features/canvas/imageImport";
+import { ThemeSettings, ToolboxPage, WebsitesPage } from "./features/pages/UtilityPages";
+import { fileGlyph } from "./features/files/fileIcons";
 
 type Note = { id: string; content: string; updated_at: string };
 type Project = { id: string; name: string; description: string; updated_at: string; folder_path?: string | null; project_type?: string };
@@ -26,6 +28,16 @@ type Section = "home" | "projects" | "ideas" | "toolbox" | "websites" | "setting
 
 const isTauri = "__TAURI_INTERNALS__" in window;
 const currentLabel = isTauri ? getCurrentWindow().label : "browser-preview";
+
+function HarborMark() {
+  return <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+    <path d="M8 27h16M10 24h12l-2-13h-8z" fill="currentColor" fillOpacity=".18" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/>
+    <path d="M11 11h10l-2-4h-6zM13 7h6V5h-6z" fill="currentColor" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round"/>
+    <path d="M14 15h4v5h-4z" fill="#ffe4a8" stroke="none"/>
+    <path d="M16 2v2M7 7l3 2M25 7l-3 2" stroke="#ffe4a8" strokeWidth="1.5" strokeLinecap="round"/>
+    <path d="M4 29q4-2 8 0t8 0 8 0" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" opacity=".8"/>
+  </svg>;
+}
 
 export default function App() {
   const [section, setSection] = useState<Section>("home");
@@ -343,9 +355,17 @@ export default function App() {
   const filteredNotes = notes.filter(n => !search || n.content.toLowerCase().includes(search.toLowerCase()));
   const filteredProjects = projects.filter(p => !search || `${p.name} ${p.description}`.toLowerCase().includes(search.toLowerCase()));
 
-  return <div className="app-shell">
+  const [canvasImmersive, setCanvasImmersive] = useState(false);
+  useEffect(() => {
+    if (!canvasImmersive) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setCanvasImmersive(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canvasImmersive]);
+
+  return <div className={`app-shell ${canvasImmersive && section === "home" ? "canvas-immersive" : ""}`}>
     <aside className="sidebar">
-      <div className="brand"><div className="brand-mark"><Sparkles size={19}/></div><div><b>LifeDock</b><small>PERSONAL SPACE</small></div></div>
+      <div className="brand"><div className="brand-mark"><HarborMark/></div><div><b>LifeDock</b><small>YOUR LITTLE HARBOR</small></div></div>
       <div className="workspace-label">WORKSPACE</div>
       <nav>{nav.map(item => <button key={item.id} className={`nav-item ${section === item.id ? "active" : ""}`} onClick={() => setSection(item.id)}><item.icon size={17}/><span>{item.label}</span>{section === item.id && <ChevronRight size={15} className="nav-chevron"/>}</button>)}</nav>
       <div className="sidebar-bottom"><div className="avatar">L</div><div className="profile"><b>本地用户</b><small>数据仅保存在此设备</small></div><button className="icon-btn" onClick={() => setSection("settings")}><Settings size={16}/></button></div>
@@ -365,31 +385,40 @@ export default function App() {
       </header>
 
       <div className="content">
-        {section === "home" && <HomeCanvas notes={filteredNotes} projects={filteredProjects} shortcuts={shortcuts} onLaunch={launchShortcut} onSection={setSection} onShowWidget={showWidget} onCreateSticky={() => void createSticky("在这里写下一个想法……")} draft={draft} setDraft={setDraft} onSaveIdea={saveIdea} detachedIds={detachedWidgets} onDetachWidget={detachCanvasWidget} onReattachWidget={reattachCanvasWidget}/>}
+        {section === "home" && <HomeCanvas notes={filteredNotes} projects={filteredProjects} shortcuts={shortcuts} onLaunch={launchShortcut} onSection={setSection} onShowWidget={showWidget} onCreateSticky={() => void createSticky("在这里写下一个想法……")} draft={draft} setDraft={setDraft} onSaveIdea={saveIdea} detachedIds={detachedWidgets} onDetachWidget={detachCanvasWidget} onReattachWidget={reattachCanvasWidget} immersive={canvasImmersive} onToggleImmersive={() => setCanvasImmersive(v => !v)}/>}
         {section === "projects" && <ProjectsPage projects={filteredProjects} onSave={saveProject} onDelete={deleteProject} onAttachFolder={attachProjectFolder} onSelectProject={setSelectedProjectId} />}
         {section === "ideas" && <div className="simple-page"><div className="page-title-row"><div><div className="eyebrow">CAPTURE YOUR THOUGHTS</div><h1>灵感收藏<span className="accent">.</span></h1><p className="page-desc">先把想法留下来，也可以把它们贴到桌面上。</p></div><button className="primary-btn" onClick={() => void createSticky("在这里写下一个想法……")}><Plus size={15}/> 新建桌面便签</button></div><div className="composer"><textarea value={draft} onChange={e => setDraft(e.target.value)} placeholder="此刻有什么想法？写下来……"/><div className="composer-bottom"><span>{status}</span><button className="primary-btn" onClick={saveIdea}><Plus size={15}/> 保存灵感</button></div></div><div className="section-heading"><div><h3>灵感记录</h3><p>每条灵感都可以单独贴到桌面</p></div></div><div className="notes-grid">{filteredNotes.map(n => <article className="note-card idea-card" key={n.id}><div className="note-dot"></div><p>{n.content}</p><small>{new Date(n.updated_at).toLocaleString("zh-CN")}</small><button className="launch-btn pin-idea" onClick={() => void createSticky(n.content, "violet", n.id)}><Pin size={13}/> 贴到桌面</button></article>)}{filteredNotes.length === 0 && <div className="empty-card"><Lightbulb size={20}/><span>{search ? "没有找到匹配的灵感。" : "还没有灵感记录。"}</span></div>}</div><div className="section-heading sticky-list-heading"><div><h3>桌面便签</h3><p>可同时打开多张，独立拖动、置顶和调整大小</p></div><span className="subtle-pill">{stickyNotes.length} 张便签</span></div><div className="sticky-list">{stickyNotes.map(item => <div className="sticky-list-item" key={item.id}><span className={`sticky-color-dot ${item.color}`}/><div className="sticky-list-text"><b>{item.content.slice(0,42) || "空白便签"}</b><small>{item.always_on_top ? "置顶" : "普通窗口"} · {new Date(item.updated_at).toLocaleString("zh-CN")}</small></div>{item.is_open ? <button className="launch-btn" onClick={() => void closeSticky(item.id)}>关闭 <X size={13}/></button> : <button className="launch-btn" onClick={() => void openSticky(item.id)}>打开 <ExternalLink size={13}/></button>}<button className="icon-btn danger-btn" title="永久删除便签" onClick={() => void removeSticky(item.id)}><Trash2 size={14}/></button></div>)}{stickyNotes.length === 0 && <div className="empty-card"><StickyNote size={20}/><span>还没有桌面便签。你可以把任意一条灵感贴到桌面。</span></div>}</div></div>}
         {section === "toolbox" && <ToolboxPage shortcuts={shortcuts} onLaunch={launchShortcut} onRemove={removeShortcut} onOpenFolder={openFolder} onCreateSticky={() => void createSticky("在这里写下一个想法……")}/>}
         {section === "websites" && <WebsitesPage websites={websites} onSave={saveWebsite} onOpen={openWebsite} onRemove={removeWebsite}/>}
         {section === "settings" && <ThemeSettings theme={theme} onChange={setTheme} mode={themeMode} onModeChange={setThemeMode} wallpaper={wallpaper} onWallpaperChange={setWallpaper} opacity={surfaceOpacity} onOpacityChange={setSurfaceOpacity} radius={cornerRadius} onRadiusChange={setCornerRadius} shadow={shadowStrength} onShadowChange={setShadowStrength} updateMessage={updateMessage} updateBusy={updateBusy} hasUpdate={!!availableUpdate} onCheckUpdates={checkForUpdates} onInstallUpdate={installAvailableUpdate}/>}
       </div>
-      <footer className="statusbar"><span><i className="status-dot"></i>{status}</span><span>LifeDock · v0.5.3</span></footer>
+      <footer className="statusbar"><span><i className="status-dot"></i>{status}</span><span>LifeDock · v0.5.5</span></footer>
     </main>
   </div>;
 }
 
 
-function HomeCanvas({ notes, projects, shortcuts, onLaunch, onSection, onShowWidget, onCreateSticky, draft, setDraft, onSaveIdea, detachedIds, onDetachWidget, onReattachWidget }: {
+function HomeCanvas({ notes, projects, shortcuts, onLaunch, onSection, onShowWidget, onCreateSticky, draft, setDraft, onSaveIdea, detachedIds, onDetachWidget, onReattachWidget, immersive, onToggleImmersive }: {
   notes: Note[]; projects: Project[]; shortcuts: ShortcutItem[]; onLaunch: (item: ShortcutItem) => void; detachedIds: string[]; onDetachWidget: (id: string) => Promise<void>; onReattachWidget: (id: string) => Promise<void>;
   onSection: (section: Section) => void; onShowWidget: (name: string) => Promise<void>; onCreateSticky: () => void; draft: string; setDraft: (v: string) => void; onSaveIdea: () => Promise<void>;
+  immersive: boolean; onToggleImmersive: () => void;
 }) {
   const [cards, setCards] = useState<CanvasCard[]>(() => {
     try {
       const saved = localStorage.getItem("lifedock-canvas-v1");
-      if (!saved) return defaultCanvas;
-      return normalizeCanvasLayout(JSON.parse(saved));
+      return saved ? normalizeCanvasLayout(JSON.parse(saved)) : defaultCanvas;
     } catch { return defaultCanvas; }
   });
+  // Index cards once per layout change instead of repeatedly scanning the array
+  // for every rendered widget and style calculation.
+  const cardById = useMemo(() => new Map(cards.map(card => [card.id, card])), [cards]);
+  const imageCards = useMemo(() => cards.filter(card => card.kind === "image" && card.visible), [cards]);
+  const customCards = useMemo(() => cards.filter(card =>
+    (card.kind === "folder" || card.kind === "websites") && card.visible && !detachedIds.includes(card.id),
+  ), [cards, detachedIds]);
   const [manage, setManage] = useState(false);
+  const [canvasZoom, setCanvasZoom] = useState(() => Math.min(1.5, Math.max(0.65, Number(localStorage.getItem("lifedock-canvas-zoom") || 1))));
+  const [contextMenu, setContextMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [canvasTint, setCanvasTint] = useState(() => localStorage.getItem("lifedock-canvas-tint") || "#9b8cff");
   const [canvasBackground, setCanvasBackground] = useState(() => localStorage.getItem("lifedock-canvas-background") || "transparent");
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -482,10 +511,19 @@ function HomeCanvas({ notes, projects, shortcuts, onLaunch, onSection, onShowWid
     setLayoutName("默认布局");
   }
   function startDrag(id: string, e: ReactPointerEvent<HTMLDivElement>) {
+    if (e.button !== 0) return;
     const item = cards.find(c => c.id === id); if (!item) return;
     const target = e.target as HTMLElement;
-    if (target.closest("button")) return;
-    if (item.kind !== "image" && !target.closest(".canvas-card-grip")) return;
+    if (target.closest("button, textarea, input, select, a, .canvas-image-resize, .canvas-card-resize, [contenteditable=true]")) return;
+    const bounds = e.currentTarget.getBoundingClientRect();
+    // A dedicated 18px corner hit-zone starts resizing; it never enters drag state.
+    if (e.clientX >= bounds.right - 20 && e.clientY >= bounds.bottom - 20) {
+      e.preventDefault();
+      resizeState.current = { id, pointerId: e.pointerId, px: e.clientX, py: e.clientY, w: item.w, h: item.h };
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointer may be cancelled */ }
+      return;
+    }
+    e.preventDefault();
     setCards(prev => {
       const { cards: normalized, nextZ } = getNextCanvasZ(prev);
       return normalized.map(card => card.id === id ? { ...card, z: nextZ } : card);
@@ -494,14 +532,17 @@ function HomeCanvas({ notes, projects, shortcuts, onLaunch, onSection, onShowWid
     detachTimer.current = null;
     pendingDrag.current = null;
     dragState.current = { id, pointerId: e.pointerId, px: e.clientX, py: e.clientY, x: item.x, y: item.y };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    // Capture on the card so dragging continues even when the pointer leaves
+    // the grip or crosses another card. This also prevents the old lost-drag
+    // behaviour after a quick move outside the card bounds.
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* Pointer may already have been cancelled. */ }
   }
   function startImageResize(id: string, e: ReactPointerEvent<HTMLDivElement>) {
     e.preventDefault();
     e.stopPropagation();
     const item = cards.find(c => c.id === id); if (!item) return;
     resizeState.current = { id, pointerId: e.pointerId, px: e.clientX, py: e.clientY, w: item.w, h: item.h };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* Pointer may already have been cancelled. */ }
   }
   function moveDrag(e: ReactPointerEvent<HTMLDivElement>) {
     const resizing = resizeState.current;
@@ -517,7 +558,10 @@ function HomeCanvas({ notes, projects, shortcuts, onLaunch, onSection, onShowWid
       detachTimer.current = window.setTimeout(() => {
         if (dragState.current?.id === d.id) {
           dragState.current = null;
-          void onDetachWidget(d.id);
+          // Only registered widgets can become independent Tauri windows.
+          // User-imported image cards remain on the canvas instead of invoking
+          // an invalid backend window ID.
+          if (!d.id.startsWith("image-")) void onDetachWidget(d.id);
         }
         detachTimer.current = null;
       }, 750);
@@ -553,8 +597,39 @@ function HomeCanvas({ notes, projects, shortcuts, onLaunch, onSection, onShowWid
     dragState.current = null;
   }
   function toggleCard(id: string) { setCards(prev => prev.map(c => c.id === id ? { ...c, visible: !c.visible } : c)); }
-  const visible = (id: string) => cards.find(c => c.id === id)?.visible !== false && !detachedIds.includes(id);
-  const styleFor = (id: string) => { const c = cards.find(v => v.id === id) || defaultCanvas.find(v => v.id === id)!; return { left: c.x, top: c.y, width: c.w, minHeight: c.h, ...(c.kind === "image" ? { height: c.h } : {}), zIndex: c.z || 1 }; };
+  function setZoom(value: number) { const next = Math.min(1.5, Math.max(0.65, Math.round(value * 100) / 100)); setCanvasZoom(next); try { localStorage.setItem("lifedock-canvas-zoom", String(next)); } catch { /* optional preference */ } }
+  function createCustomCard(kind: "folder" | "websites") {
+    const title = window.prompt(kind === "folder" ? "给文件夹气泡命名：" : "给网站收藏气泡命名：", kind === "folder" ? "我的文件夹" : "常用网站");
+    if (!title?.trim()) return;
+    setCards(prev => { const { cards: normalized, nextZ } = getNextCanvasZ(prev); const id = `custom-${kind}-${Date.now()}`; return [...normalized, { id, kind, title: title.trim().slice(0,60), items: [], x: 90 + normalized.length * 24, y: 90 + normalized.length * 24, w: 280, h: 250, visible: true, z: nextZ }]; });
+  }
+  function addCustomItem(card: CanvasCard) {
+    const name = window.prompt(card.kind === "folder" ? "快捷方式名称：" : "网站名称："); if (!name?.trim()) return;
+    const target = window.prompt(card.kind === "folder" ? "输入文件/文件夹/程序路径：" : "输入完整网址（https://...）："); if (!target?.trim()) return;
+    const normalizedTarget = card.kind === "websites" && !/^https?:\/\//i.test(target.trim()) ? `https://${target.trim()}` : target.trim();
+    if (card.kind === "websites" && !/^https?:\/\//i.test(normalizedTarget)) { window.alert("网址格式不正确，请使用 http:// 或 https://"); return; }
+    setCards(prev => prev.map(item => item.id === card.id ? { ...item, items: [...(item.items || []), { id: `${Date.now()}-${Math.random().toString(36).slice(2,6)}`, name: name.trim().slice(0,80), target: normalizedTarget }].slice(0,100) } : item));
+  }
+  function removeCustomItem(cardId: string, itemId: string) { setCards(prev => prev.map(item => item.id === cardId ? { ...item, items: (item.items || []).filter(entry => entry.id !== itemId) } : item)); }
+  function deleteCustomCard(id: string) { if (window.confirm("删除这个自定义气泡？其中保存的只是快捷方式，不会删除原文件。")) setCards(prev => prev.filter(card => card.id !== id)); }
+  const visible = (id: string) => cardById.get(id)?.visible !== false && !detachedIds.includes(id);
+  const styleFor = (id: string) => {
+    const card = cardById.get(id) || defaultCanvas.find(item => item.id === id);
+    if (!card) return {};
+    return {
+      left: card.x, top: card.y, width: card.w, minHeight: card.h,
+      ...(card.kind === "image" ? { height: card.h } : {}),
+      ...(card.color ? {
+        background: `linear-gradient(145deg, color-mix(in srgb, ${card.color} 28%, var(--panel)), color-mix(in srgb, ${card.color} 12%, var(--panel)))`,
+        borderColor: `color-mix(in srgb, ${card.color} 48%, transparent)`,
+      } : {}),
+      zIndex: card.z || 1,
+    };
+  };
+  const cardColors = [{name:"海盐蓝",value:"#729fca"},{name:"薰衣草",value:"#9b8cff"},{name:"奶油杏",value:"#d9b887"},{name:"薄荷绿",value:"#80b9a2"},{name:"雾玫瑰",value:"#c98fa8"},{name:"云朵白",value:"#b9c2d4"}];
+  function openCardMenu(id: string, e: React.MouseEvent<HTMLDivElement>) { e.preventDefault(); e.stopPropagation(); setContextMenu({ id, x: Math.max(8, Math.min(e.clientX, window.innerWidth - 236)), y: Math.max(8, Math.min(e.clientY, window.innerHeight - 245)) }); }
+  function setCardColor(id: string, color: string) { setCards(prev => prev.map(card => card.id === id ? { ...card, color } : card)); setContextMenu(null); }
+  function detachCardFromMenu(id: string) { setContextMenu(null); if (!id.startsWith("image-")) void onDetachWidget(id); }
   function changeCanvasTint(value: string) {
     if (!/^#[0-9a-f]{6}$/i.test(value)) return;
     setCanvasTint(value);
@@ -565,75 +640,54 @@ function HomeCanvas({ notes, projects, shortcuts, onLaunch, onSection, onShowWid
     setCanvasBackground(value);
     try { localStorage.setItem("lifedock-canvas-background", value); } catch { /* The live background still applies for this session. */ }
   }
-  const cardProps = (id: string) => ({ "data-canvas-card": id, onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => startDrag(id, e), onPointerMove: moveDrag, onPointerUp: stopDrag, onPointerCancel: stopDrag, style: styleFor(id) });
+  const cardProps = (id: string) => ({ "data-canvas-card": id, onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => startDrag(id, e), onPointerMove: moveDrag, onPointerUp: stopDrag, onPointerCancel: stopDrag, onLostPointerCapture: stopDrag, onContextMenu: (e: React.MouseEvent<HTMLDivElement>) => openCardMenu(id, e), style: styleFor(id) });
   return <div className="home-canvas-page">
-    <div className="canvas-toolbar"><div><div className="eyebrow">YOUR PERSONAL DIGITAL SPACE</div><h1>我的空间<span className="accent">.</span></h1><p>自由摆放你的工具、项目与灵感。拖动标题栏可重新布局；将卡片拖出窗口并停留片刻，可拆成独立桌面组件。</p></div><div className="canvas-tools"><label className="canvas-tint-control" title="桌面底色"><Palette size={14}/><input type="color" value={canvasBackground === "transparent" ? "#24283a" : canvasBackground} onChange={e => changeCanvasBackground(e.target.value)}/></label><button className={`secondary-btn ${canvasBackground === "transparent" ? "selected" : ""}`} title="不显示桌面底色" onClick={() => changeCanvasBackground("transparent")}>无底色</button><button className="secondary-btn" onClick={() => imageInputRef.current?.click()}><Image size={14}/> 添加图片</button><input ref={imageInputRef} type="file" accept="image/*" hidden onChange={e => { const file = e.target.files?.[0]; if (file) addImageCard(file); e.currentTarget.value = ""; }}/><select className="layout-select" value={layoutName} onChange={e => loadLayout(e.target.value)}><option value="默认布局">默认布局</option>{Object.keys(savedLayouts).filter(n => n !== "默认布局").map(n => <option key={n} value={n}>{n}</option>)}</select><button className="secondary-btn" onClick={saveLayout}>保存布局</button>{layoutName !== "默认布局" && <button className="secondary-btn" onClick={deleteLayout}><Trash2 size={13}/> 删除布局</button>}<button className={`secondary-btn ${manage ? "selected" : ""}`} onClick={() => setManage(v => !v)}><SlidersHorizontal size={14}/> 管理组件</button><button className="secondary-btn" onClick={() => loadLayout("默认布局")}>恢复默认</button></div></div>
-    {manage && <div className="canvas-manager"><b>桌面组件</b>{cards.map(c => <button key={c.id} onClick={() => toggleCard(c.id)}>{c.visible ? <Eye size={14}/> : <EyeOff size={14}/>} {c.kind === "image" ? (c.title || "桌面图片") : getCanvasCardTitle(c.id)}</button>)}{detachedIds.map(id => <button key={`return-${id}`} onClick={() => void onReattachWidget(id)}><ExternalLink size={13}/> 恢复{getCanvasCardTitle(id)}</button>)}</div>}
-    <div className={`home-canvas ${canvasBackground === "transparent" ? "canvas-no-background" : "canvas-has-background"}`} ref={canvasRef} style={{ "--canvas-tint": canvasTint, "--canvas-background": canvasBackground === "transparent" ? "transparent" : canvasBackground } as React.CSSProperties}>
-      {cards.filter(card => card.kind === "image" && card.visible).map(card => <div key={card.id} className="canvas-card canvas-image-card" {...cardProps(card.id)} title="拖动图片可调整位置"><img src={card.imageSrc} alt={card.title || "桌面图片"} draggable={false}/><div className="canvas-image-actions"><span>{card.title || "桌面图片"}</span><button className="canvas-image-remove" title="移除图片" onClick={() => removeImageCard(card.id)}><X size={13}/></button></div><div className="canvas-image-resize" role="button" aria-label="调整图片大小" title="拖动以调整图片大小" onPointerDown={e => startImageResize(card.id, e)} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag}/></div>)}
+    <div className="canvas-toolbar"><div><div className="eyebrow">YOUR PERSONAL DIGITAL SPACE</div><h1>我的空间<span className="accent">.</span></h1><p>自由摆放你的工具、项目与灵感。拖动卡片任意空白区域可移动，右键可换色或拆成独立浮空窗口。</p></div><div className="canvas-tools"><label className="canvas-tint-control" title="桌面底色"><Palette size={14}/><input type="color" value={canvasBackground === "transparent" ? "#24283a" : canvasBackground} onChange={e => changeCanvasBackground(e.target.value)}/></label><button className={`secondary-btn ${canvasBackground === "transparent" ? "selected" : ""}`} title="不显示桌面底色" onClick={() => changeCanvasBackground("transparent")}>无底色</button><button className="secondary-btn" onClick={() => createCustomCard("folder")}><Folder size={14}/> 新建文件夹</button><button className="secondary-btn" onClick={() => createCustomCard("websites")}><Globe size={14}/> 新建网站盒</button><button className="secondary-btn" onClick={() => imageInputRef.current?.click()}><Image size={14}/> 添加图片</button><input ref={imageInputRef} type="file" accept="image/*" hidden onChange={e => { const file = e.target.files?.[0]; if (file) addImageCard(file); e.currentTarget.value = ""; }}/><select className="layout-select" value={layoutName} onChange={e => loadLayout(e.target.value)}><option value="默认布局">默认布局</option>{Object.keys(savedLayouts).filter(n => n !== "默认布局").map(n => <option key={n} value={n}>{n}</option>)}</select><button className="secondary-btn" onClick={saveLayout}>保存布局</button>{layoutName !== "默认布局" && <button className="secondary-btn" onClick={deleteLayout}><Trash2 size={13}/> 删除布局</button>}<button className={`secondary-btn ${manage ? "selected" : ""}`} onClick={() => setManage(v => !v)}><SlidersHorizontal size={14}/> 管理组件</button><button className="secondary-btn" onClick={() => loadLayout("默认布局")}>恢复默认</button><div className="canvas-zoom-tools"><button className="secondary-btn" title="缩小桌面" onClick={() => setZoom(canvasZoom - 0.1)}>−</button><span>{Math.round(canvasZoom * 100)}%</span><button className="secondary-btn" title="放大桌面" onClick={() => setZoom(canvasZoom + 0.1)}>＋</button></div><button className="secondary-btn immersive-toggle" onClick={onToggleImmersive}>{immersive ? <Minimize2 size={14}/> : <Maximize2 size={14}/>} {immersive ? "退出沉浸" : "沉浸桌面"}</button></div></div>
+    {manage && <div className="canvas-manager"><b>桌面组件</b>{cards.map(c => <button key={c.id} onClick={() => toggleCard(c.id)}>{c.visible ? <Eye size={14}/> : <EyeOff size={14}/>} {c.title || (c.kind === "image" ? "桌面图片" : getCanvasCardTitle(c.id))}</button>)}{detachedIds.map(id => <button key={`return-${id}`} onClick={() => void onReattachWidget(id)}><ExternalLink size={13}/> 恢复{getCanvasCardTitle(id)}</button>)}</div>}
+    <div className={`home-canvas ${canvasBackground === "transparent" ? "canvas-no-background" : "canvas-has-background"}`} ref={canvasRef} style={{ "--canvas-tint": canvasTint, "--canvas-background": canvasBackground === "transparent" ? "transparent" : canvasBackground, zoom: canvasZoom } as React.CSSProperties}>
+      <div className="harbor-scene" aria-hidden="true">
+        <div className="harbor-caption"><span className="harbor-caption-mark"/> YOUR LITTLE HARBOR <span>·</span> 每一次出发，都有地方停靠</div>
+        <svg className="harbor-illustration" viewBox="0 0 1100 270" preserveAspectRatio="xMidYMax meet" role="presentation">
+          <defs>
+            <linearGradient id="harbor-beam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity=".22"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/></linearGradient>
+          </defs>
+          <g className="harbor-waves" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity=".34">
+            <path d="M35 218q28-12 56 0t56 0 56 0 56 0"/><path d="M310 238q24-10 48 0t48 0 48 0"/><path d="M650 213q30-12 60 0t60 0 60 0"/><path d="M890 244q22-9 44 0t44 0 44 0"/>
+            <path d="M130 250q18-7 36 0t36 0" opacity=".55"/><path d="M470 205q18-7 36 0t36 0" opacity=".55"/>
+          </g>
+          <g className="harbor-boat" transform="translate(470 128)" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none">
+            <path d="M0 65q65 18 130 0l-17 27H23Z" fill="currentColor" fillOpacity=".10"/>
+            <path d="M65 8v57"/><path d="M60 13 20 59h40Z" fill="currentColor" fillOpacity=".13"/><path d="M70 20 111 59H70Z" fill="currentColor" fillOpacity=".20"/>
+            <path d="M-8 101q34-10 68 0t68 0 68 0" opacity=".45"/>
+          </g>
+          <g className="harbor-lighthouse" transform="translate(835 15)" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M-105 49 0 9 105 49" fill="url(#harbor-beam)" stroke="none"/>
+            <path d="M-8 51 7 51 25 218h-60Z" fill="currentColor" fillOpacity=".09"/>
+            <path d="M-18 50h36l-5-24h-26Z" fill="currentColor" fillOpacity=".13"/>
+            <path d="M-24 26h48l-7-10h-34Z" fill="currentColor" fillOpacity=".16"/>
+            <path d="M-13 15v-8h26v8M0-1v-7" fill="none"/>
+            <path d="M-7 31h14v13H-7Z" fill="currentColor" fillOpacity=".38" stroke="none"/>
+            <path d="M-36 218h72M-47 229h94" fill="none"/>
+            <path d="M-29 77h58M-31 102h62M-34 129h68M-37 157h74M-40 185h80" opacity=".34" fill="none"/>
+            <path d="M-17 55q-15 17-15 35M17 55q15 17 15 35" fill="none" opacity=".45"/>
+          </g>
+          <g className="harbor-birds" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" opacity=".42">
+            <path d="M710 61q10-12 20 0 10-12 20 0"/><path d="M760 91q7-8 14 0 7-8 14 0"/><path d="M350 83q8-10 16 0 8-10 16 0"/>
+          </g>
+          <path d="M0 260q170-15 340 0t340 0 420 0" stroke="currentColor" strokeWidth="1" opacity=".16" fill="none"/>
+        </svg>
+      </div>
+      {imageCards.map(card => <div key={card.id} className="canvas-card canvas-image-card" {...cardProps(card.id)} title="拖动图片可调整位置"><img src={card.imageSrc} alt={card.title || "桌面图片"} draggable={false}/><div className="canvas-image-actions"><span>{card.title || "桌面图片"}</span><button className="canvas-image-remove" title="移除图片" onClick={() => removeImageCard(card.id)}><X size={13}/></button></div><div className="canvas-image-resize" role="button" aria-label="调整图片大小" title="拖动以调整图片大小" onPointerDown={e => startImageResize(card.id, e)} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag}/></div>)}
+      {customCards.map(card => <div key={card.id} className={`canvas-card canvas-custom-card ${card.kind === "folder" ? "canvas-folder-card" : "canvas-websites-card"}`} {...cardProps(card.id)}><div className="canvas-card-grip"><Grip size={13}/> {card.kind === "folder" ? "FILE FOLDER" : "WEB COLLECTION"}<button title="删除气泡" onClick={() => deleteCustomCard(card.id)}><Trash2 size={13}/></button></div><div className="canvas-card-title">{card.title}</div><div className="canvas-custom-items">{(card.items || []).map(entry => <div className="canvas-custom-item" key={entry.id}><button className="canvas-custom-open" title={entry.target} onClick={() => { if (card.kind === "websites") window.open(entry.target, "_blank", "noopener,noreferrer"); else void onLaunch({ id: entry.id, name: entry.name, path: entry.target, added_at: new Date().toISOString() }); }}><span className="canvas-custom-icon">{card.kind === "folder" ? <File size={15}/> : <Globe size={15}/>}</span><span>{entry.name}</span></button><button className="canvas-custom-remove" title="移除快捷方式" onClick={() => removeCustomItem(card.id, entry.id)}><X size={12}/></button></div>)}{(card.items || []).length === 0 && <p className="canvas-empty">{card.kind === "folder" ? "添加本地文件、文件夹或程序快捷方式。" : "添加你常用的网站，点击即可打开。"}</p>}</div><button className="canvas-add-link" onClick={() => addCustomItem(card)}><Plus size={13}/> 添加{card.kind === "folder" ? "快捷方式" : "网站"}</button></div>)}
       {visible("welcome") && <div className="canvas-card canvas-welcome" {...cardProps("welcome")}><div className="canvas-card-grip"><Grip size={13}/> PERSONAL SPACE</div><div className="canvas-welcome-body"><Sparkles size={25}/><h2>让灵感自由生长。</h2><p>不必规划一切。把想法、项目和工具放在触手可及的地方。</p><button className="primary-btn" onClick={() => onSection("ideas")}><Plus size={14}/> 记录一个灵感</button></div></div>}
       {visible("clock") && <div className="canvas-card canvas-clock" {...cardProps("clock")}><div className="canvas-card-grip"><Grip size={13}/> LOCAL TIME</div><CanvasClock /><div className="canvas-clock-actions"><button className="text-btn" onClick={() => onShowWidget("clock-widget")}>弹出时钟 <ExternalLink size={12}/></button><button className="text-btn" onClick={() => onShowWidget("note-widget")}>快速便签 <ExternalLink size={12}/></button></div></div>}
       {visible("projects") && <div className="canvas-card" {...cardProps("projects")}><div className="canvas-card-grip"><Grip size={13}/> PROJECTS <button onClick={() => onSection("projects")}>管理 <ChevronRight size={12}/></button></div><div className="canvas-card-title">项目空间</div>{projects.slice(0,4).map(p => <button className="canvas-mini-row" key={p.id} onClick={() => onSection("projects")}><FolderKanban size={15}/><span>{p.name}</span><ChevronRight size={13}/></button>)}{projects.length===0 && <p className="canvas-empty">还没有项目，创建一个空间开始探索。</p>}<button className="canvas-add-link" onClick={() => onSection("projects")}><Plus size={13}/> 新建项目</button></div>}
       {visible("idea") && <div className="canvas-card" {...cardProps("idea")}><div className="canvas-card-grip"><Grip size={13}/> QUICK CAPTURE</div><div className="canvas-card-title">捕捉一个想法</div><textarea className="canvas-idea-input" value={draft} onChange={e => setDraft(e.target.value)} placeholder="写下此刻的灵感……"/><div className="canvas-card-actions"><button className="primary-btn" onClick={() => void onSaveIdea()}><Save size={13}/> 保存灵感</button><button className="secondary-btn" onClick={onCreateSticky}><StickyNote size={13}/> 桌面便签</button></div></div>}
       {visible("apps") && <div className="canvas-card" {...cardProps("apps")}><div className="canvas-card-grip"><Grip size={13}/> QUICK LAUNCH <button onClick={() => onSection("toolbox")}>全部 <ChevronRight size={12}/></button></div><div className="canvas-app-grid">{shortcuts.slice(0,12).map((item,i) => <button key={item.id} className="canvas-app" onClick={() => onLaunch(item)} title={item.path}><span className={`canvas-app-avatar app-avatar-${i%6}`}>{fileGlyph(item.path)}</span><small>{item.name}</small></button>)}</div>{shortcuts.length===0 && <p className="canvas-empty">把常用应用拖进「应用与文件夹」，这里会显示快捷启动图标。</p>}</div>}
       {visible("notes") && <div className="canvas-card" {...cardProps("notes")}><div className="canvas-card-grip"><Grip size={13}/> RECENT IDEAS <button onClick={() => onSection("ideas")}>全部 <ChevronRight size={12}/></button></div><div className="canvas-card-title">最近灵感</div>{notes.slice(0,4).map(n => <div className="canvas-note-row" key={n.id}><span/>{n.content}</div>)}{notes.length===0 && <p className="canvas-empty">你的灵感会在这里出现。</p>}</div>}
+      {contextMenu && <><div className="canvas-menu-dismiss" onClick={() => setContextMenu(null)} onContextMenu={e => {e.preventDefault();setContextMenu(null);}}/><div className="canvas-context-menu" style={{left:contextMenu.x,top:contextMenu.y}} role="menu"><b>自定义气泡</b><small>更换整个卡片底色</small><div className="canvas-color-options">{cardColors.map(c => <button key={c.value} title={c.name} aria-label={c.name} style={{background:c.value}} onClick={() => setCardColor(contextMenu.id,c.value)}/>)}</div>{!contextMenu.id.startsWith("image-") && !contextMenu.id.startsWith("custom-") && <button className="canvas-context-action" onClick={() => detachCardFromMenu(contextMenu.id)}><ExternalLink size={14}/> 变成浮空窗口</button>}{contextMenu.id.startsWith("custom-") && <button className="canvas-context-action" onClick={() => { deleteCustomCard(contextMenu.id); setContextMenu(null); }}><Trash2 size={14}/> 删除这个气泡</button>}{detachedIds.includes(contextMenu.id) && <button className="canvas-context-action" onClick={() => {void onReattachWidget(contextMenu.id);setContextMenu(null);}}><Monitor size={14}/> 放回个人桌面</button>}<button className="canvas-context-action muted" onClick={() => setContextMenu(null)}>关闭</button></div></>}
     </div>
   </div>;
-}
-
-const themePresets = [
-  { name: "紫雾", color: "#9b8cff" }, { name: "海盐蓝", color: "#68a9ff" },
-  { name: "薄荷", color: "#58c7a5" }, { name: "琥珀", color: "#e6a64e" },
-  { name: "玫瑰", color: "#e879a8" }, { name: "冰川青", color: "#55c5d8" },
-];
-
-function ThemeSettings({ theme, onChange, mode, onModeChange, wallpaper, onWallpaperChange, opacity, onOpacityChange, radius, onRadiusChange, shadow, onShadowChange, updateMessage, updateBusy, hasUpdate, onCheckUpdates, onInstallUpdate }: { theme: string; onChange: (v: string) => void; mode: string; onModeChange: (v: string) => void; wallpaper: string; onWallpaperChange: (v: string) => void; opacity: number; onOpacityChange: (v: number) => void; radius: number; onRadiusChange: (v: number) => void; shadow: number; onShadowChange: (v: number) => void; updateMessage: string; updateBusy: boolean; hasUpdate: boolean; onCheckUpdates: () => void; onInstallUpdate: () => void }) {
-  return <div className="simple-page"><div className="eyebrow">MAKE IT YOURS</div><h1>外观与主题<span className="accent">.</span></h1><p className="page-desc">全局主题控制主界面；桌面便签仍可单独选择自己的颜色。</p><div className="settings-panel"><div className="settings-panel-heading"><Sparkles size={17}/><b>软件更新</b><span>安全签名验证</span></div><p className="page-desc">{updateMessage}</p><div className="mode-switch"><button onClick={onCheckUpdates} disabled={updateBusy}>{updateBusy ? "请稍候……" : "检查更新"}</button>{hasUpdate && <button className="selected" onClick={onInstallUpdate} disabled={updateBusy}>下载并安装</button>}</div><p className="page-desc">更新包会先验证发布签名，再交由 Windows 安装。请只安装来自 LifeDock 官方仓库的版本。</p></div><div className="settings-panel"><div className="settings-panel-heading"><Palette size={17}/><b>界面模式</b><span>全局外观</span></div><div className="mode-switch"><button className={mode === "dark" ? "selected" : ""} onClick={() => onModeChange("dark")}><Moon size={16}/> 深色模式</button><button className={mode === "light" ? "selected" : ""} onClick={() => onModeChange("light")}><Sun size={16}/> 浅色模式</button><button className={mode === "system" ? "selected" : ""} onClick={() => onModeChange("system")}><Monitor size={16}/> 跟随系统</button></div></div><div className="settings-panel"><div className="settings-panel-heading"><Palette size={17}/><b>强调色</b><span>当前颜色</span><i className="theme-preview-dot" style={{ background: theme }}/></div><div className="theme-swatches">{themePresets.map(p => <button key={p.color} className={`theme-swatch ${theme.toLowerCase() === p.color ? "selected" : ""}`} onClick={() => onChange(p.color)} title={p.name}><i style={{ background: p.color }}/><span>{p.name}</span></button>)}</div><label className="custom-color-row"><span>自定义颜色</span><input type="color" value={theme} onChange={e => onChange(e.target.value)}/><code>{theme.toUpperCase()}</code></label></div><div className="settings-panel"><div className="settings-panel-heading"><Image size={17}/><b>桌面背景与材质</b><span>个性化</span></div><label className="wallpaper-input"><span>壁纸图片 URL</span><input value={wallpaper.startsWith("data:image/") ? "" : wallpaper} onChange={e => onWallpaperChange(e.target.value)} placeholder="粘贴图片地址，留空恢复默认背景"/></label><div className="wallpaper-upload-row"><label className="secondary-btn"><Image size={14}/> 上传本地壁纸<input type="file" accept="image/*" hidden onChange={async e => { const file = e.target.files?.[0]; if (file) { try { onWallpaperChange(await compressCanvasImage(file)); } catch (error) { window.alert(error instanceof Error ? error.message : "壁纸导入失败"); } } e.currentTarget.value = ""; }}/></label>{wallpaper.startsWith("data:image/") && <button className="secondary-btn" onClick={() => onWallpaperChange("")}>移除本地壁纸</button>}</div><div className="range-setting"><span>面板透明度 <b>{opacity}%</b></span><input type="range" min="65" max="100" value={opacity} onChange={e => onOpacityChange(Number(e.target.value))}/></div><div className="range-setting"><span>圆角大小 <b>{radius}px</b></span><input type="range" min="8" max="32" value={radius} onChange={e => onRadiusChange(Number(e.target.value))}/></div><div className="range-setting"><span>阴影强度 <b>{shadow}%</b></span><input type="range" min="0" max="100" value={shadow} onChange={e => onShadowChange(Number(e.target.value))}/></div></div><div className="settings-panel"><b>便签独立配色</b><p className="page-desc">打开任意桌面便签，点击便签顶部的调色按钮即可单独调整颜色，不影响全局主题。</p></div></div>;
-}
-
-function fileGlyph(path: string) {
-  const ext = path.split(".").pop()?.toLowerCase() || "";
-  if (["png","jpg","jpeg","gif","webp","svg"].includes(ext)) return <FileImage size={20}/>;
-  if (["mp3","wav","flac","m4a"].includes(ext)) return <FileAudio size={20}/>;
-  if (["mp4","mov","mkv","avi"].includes(ext)) return <FileVideo size={20}/>;
-  if (["txt","md","pdf","doc","docx","rtf"].includes(ext)) return <FileText size={20}/>;
-  if (ext === "exe" || ext === "lnk") return <AppWindow size={20}/>;
-  return <File size={20}/>;
-}
-function ToolboxPage({ shortcuts, onLaunch, onRemove, onOpenFolder, onCreateSticky }: { shortcuts: ShortcutItem[]; onLaunch: (item: ShortcutItem) => void; onRemove: (id: string) => void; onOpenFolder: (path: string) => void; onCreateSticky: () => void }) {
-  const [filter, setFilter] = useState("");
-  const visible = shortcuts.filter(item => `${item.name} ${item.path}`.toLowerCase().includes(filter.toLowerCase()));
-  const groups = new Map<string, ShortcutItem[]>();
-  visible.forEach(item => {
-    const parts = item.path.replace(/\\/g, "/").split("/");
-    const group = parts.length > 1 ? parts[parts.length - 2] : "快速访问";
-    groups.set(group || "快速访问", [...(groups.get(group || "快速访问") || []), item]);
-  });
-  const iconFor = (item: ShortcutItem) => {
-    const ext = item.path.split(".").pop()?.toLowerCase() || "";
-    if (["exe","lnk"].includes(ext)) return <AppWindow size={22}/>;
-    if (["png","jpg","jpeg","gif","webp","svg"].includes(ext)) return <FileImage size={22}/>;
-    if (["pdf","doc","docx","txt","md"].includes(ext)) return <FileText size={22}/>;
-    if (["mp3","wav","flac","m4a"].includes(ext)) return <FileAudio size={22}/>;
-    if (["mp4","mov","mkv","avi"].includes(ext)) return <FileVideo size={22}/>;
-    return <File size={22}/>;
-  };
-  return <div className="simple-page launcher-page">
-    <div className="eyebrow">YOUR PERSONAL LAUNCHER</div><h1>应用与文件夹<span className="accent">.</span></h1>
-    <p className="page-desc">像手机桌面一样收纳常用应用。点击应用头像即可直接启动，不必打开详情页。</p>
-    <div className="launcher-toolbar"><div className="search-box file-search"><Search size={15}/><input value={filter} onChange={e => setFilter(e.target.value)} placeholder="搜索应用、文件或文件夹..."/></div><span className="subtle-pill">{shortcuts.length} 个入口</span></div>
-    <div className="drop-zone launcher-drop"><div className="drop-zone-icon"><Folder size={25}/></div><b>把应用、快捷方式或文件拖到这里</b><span>LifeDock 会按所在文件夹自动分组</span></div>
-    <div className="launcher-folders">{Array.from(groups.entries()).map(([group, items], index) => <section className="launcher-folder" key={group}><div className="launcher-folder-head"><div className="launcher-folder-icon"><Folder size={18}/></div><div><b>{group}</b><small>{items.length} 个项目</small></div></div><div className="launcher-app-grid">{items.map((item, i) => <div className="launcher-app" key={item.id}><button className={`app-avatar app-avatar-${(i + index) % 6}`} title={`打开 ${item.name}`} onClick={() => onLaunch(item)}>{iconFor(item)}</button><b title={item.name}>{item.name}</b><div className="launcher-app-actions"><button title="打开所在文件夹" onClick={() => onOpenFolder(item.path)}><FolderOpen size={12}/></button><button title="移除入口" onClick={() => onRemove(item.id)}><Trash2 size={12}/></button></div></div>)}</div></section>)}
-      {visible.length === 0 && <div className="empty-card"><FolderOpen size={20}/><span>{filter ? "没有找到匹配的项目。" : "还没有应用或文件。把常用程序拖进上方区域，开始建立你的桌面文件夹。"}</span></div>}
-    </div>
-    <div className="section-heading sticky-list-heading"><div><h3>快速便签</h3><p>随时在桌面创建一张便签</p></div><button className="launch-btn" onClick={onCreateSticky}><Plus size={13}/> 新建便签</button></div>
-  </div>;
-}
-
-function WebsitesPage({ websites, onSave, onOpen, onRemove }: { websites: WebsiteItem[]; onSave: (name: string, url: string) => Promise<void>; onOpen: (item: WebsiteItem) => void; onRemove: (id: string) => void }) {
-  const [name, setName] = useState(""); const [url, setUrl] = useState("");
-  async function add() { if (!url.trim()) return; await onSave(name.trim(), url.trim()); setName(""); setUrl(""); }
-  return <div className="simple-page"><div className="eyebrow">YOUR WEB CORNER</div><h1>网站收藏<span className="accent">.</span></h1><p className="page-desc">把常用网站放在这里，点击后会交给 Windows 默认浏览器打开，沿用浏览器现有登录状态。</p><div className="website-form"><input value={name} onChange={e=>setName(e.target.value)} placeholder="网站名称，例如：ChatGPT"/><input value={url} onChange={e=>setUrl(e.target.value)} placeholder="网址，例如：https://chatgpt.com"/><button className="primary-btn" onClick={add}><Plus size={14}/> 收藏网站</button></div><div className="website-presets"><button className="website-card featured" onClick={() => { if (!websites.some(w=>w.url.includes("chatgpt.com"))) void onSave("ChatGPT", "https://chatgpt.com"); else { const item=websites.find(w=>w.url.includes("chatgpt.com")); if(item) onOpen(item); } }}><div className="website-icon chatgpt"><MessageCircle size={22}/></div><b>ChatGPT</b><small>添加或打开聊天界面</small></button></div><div className="section-heading"><div><h3>我的收藏</h3><p>网站会在系统默认浏览器中打开，沿用浏览器原有登录状态</p></div><span className="subtle-pill">{websites.length} 个网站</span></div><div className="website-grid">{websites.map(item=><div className="website-card" key={item.id}><button className="website-open" onClick={()=>onOpen(item)}><div className="website-icon"><Globe size={21}/></div><b>{item.name}</b><small>{item.url}</small></button><button className="icon-btn danger-btn" onClick={()=>onRemove(item.id)} title="移除收藏"><Trash2 size={14}/></button></div>)}{websites.length===0&&<div className="empty-card"><Globe size={20}/><span>还没有收藏网站。可以先添加 ChatGPT 或你常用的网站。</span></div>}</div></div>;
 }
 
 function DetachedClock() {
@@ -648,9 +702,17 @@ function DetachedCanvasWidget({ id }: { id: string }) {
   const [draft, setDraft] = useState("");
   const [message, setMessage] = useState("");
   useEffect(() => {
-    if (id === "projects") invoke<Project[]>("list_projects").then(setProjects).catch(e => setMessage(String(e)));
-    if (id === "notes") invoke<Note[]>("list_notes").then(setNotes).catch(e => setMessage(String(e)));
-    if (id === "apps") invoke<ShortcutItem[]>("list_shortcuts").then(setShortcuts).catch(e => setMessage(String(e)));
+    let disposed = false;
+    let unlisten: Array<() => void> = [];
+    const refresh = () => {
+      if (id === "projects") void invoke<Project[]>("list_projects").then(value => { if (!disposed) setProjects(value); }).catch(e => { if (!disposed) setMessage(String(e)); });
+      if (id === "notes") void invoke<Note[]>("list_notes").then(value => { if (!disposed) setNotes(value); }).catch(e => { if (!disposed) setMessage(String(e)); });
+      if (id === "apps") void invoke<ShortcutItem[]>("list_shortcuts").then(value => { if (!disposed) setShortcuts(value); }).catch(e => { if (!disposed) setMessage(String(e)); });
+    };
+    refresh();
+    const eventName = id === "projects" ? "projects-updated" : id === "notes" ? "notes-updated" : id === "apps" ? "shortcuts-updated" : null;
+    if (eventName) void listen(eventName, refresh).then(fn => { if (disposed) fn(); else unlisten.push(fn); }).catch(() => {});
+    return () => { disposed = true; unlisten.forEach(fn => fn()); };
   }, [id]);
   useEffect(() => {
     let moved: (() => void) | undefined;

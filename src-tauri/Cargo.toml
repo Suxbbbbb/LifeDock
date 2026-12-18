@@ -1,6 +1,6 @@
 [package]
 name = "lifedock"
-version = "0.5.3"
+version = "0.6.0"
 description = "LifeDock personal digital workspace"
 authors = ["LifeDock"]
 edition = "2021"

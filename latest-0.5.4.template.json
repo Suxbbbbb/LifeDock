@@ -1,0 +1,11 @@
+{
+  "version": "0.5.4",
+  "notes": "LifeDock 0.5.4 — restored free canvas behavior, improved detached-window synchronization, project workspace hardening, shortcut and Harbor identity refinements.",
+  "pub_date": "REPLACE_WITH_RELEASE_TIMESTAMP",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "REPLACE_WITH_THE_EXACT_CONTENTS_OF_LIFEDOCK_0.5.4_X64_SETUP_EXE_SIG",
+      "url": "https://github.com/Suxbbbbb/LifeDock/releases/download/v0.5.4/LifeDock_0.5.4_x64-setup.exe"
+    }
+  }
+}
